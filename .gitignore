@@ -1,0 +1,8 @@
+.env
+cinecloud
+cinecloud.exe
+cinecloud.db
+storage/tickets/*.pdf
+storage/tickets/*.png
+*.log
+.tools/

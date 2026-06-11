@@ -1,0 +1,49 @@
+{{define "home.html"}}
+{{template "header" .}}
+<section class="hero">
+  <div class="hero-copy">
+    <span class="eyebrow">Now streaming at a theatre near you</span>
+    <h1>Your next great story starts here.</h1>
+    <p>Cloud-powered movie booking with QR ticket verification</p>
+    <a class="button primary" href="#now-showing">Explore movies</a>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="orb orb-one"></div>
+    <div class="orb orb-two"></div>
+    <div class="ticket-shape">
+      <span>CINECLOUD</span>
+      <strong>ADMIT ONE</strong>
+      <small>SCAN. VERIFY. ENJOY.</small>
+    </div>
+  </div>
+</section>
+
+<section class="page-section" id="now-showing">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">Curated for you</span>
+      <h2>Now showing</h2>
+    </div>
+    <span class="muted">{{len .Movies}} films</span>
+  </div>
+  <div class="movie-grid">
+    {{range .Movies}}
+    <article class="movie-card">
+      <a class="poster-wrap" href="/movie/{{.ID}}">
+        <img src="{{.PosterURL}}" alt="{{.Title}} poster" loading="lazy" onerror="this.onerror=null;this.src='/static/img/poster-fallback.svg'">
+        <span class="rating">{{.Rating}}</span>
+      </a>
+      <div class="movie-card-body">
+        <h3>{{.Title}}</h3>
+        <p>{{.Genre}}</p>
+        <div class="card-footer">
+          <span>{{.Duration}}</span>
+          <a class="text-link" href="/movie/{{.ID}}">Book now <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </article>
+    {{end}}
+  </div>
+</section>
+{{template "footer" .}}
+{{end}}

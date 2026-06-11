@@ -1,0 +1,35 @@
+{{define "analytics.html"}}
+{{template "header" .}}
+<section class="page-section narrow-top">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">Live business view</span>
+      <h1>Booking analytics</h1>
+      <p class="muted">A real-time summary from the CineCloud SQLite database.</p>
+    </div>
+    <a class="button secondary small" href="/">View movies</a>
+  </div>
+  <div class="metric-grid">
+    <article class="metric-card"><span>Total bookings</span><strong>{{.Analytics.TotalBookings}}</strong></article>
+    <article class="metric-card"><span>Seats sold</span><strong>{{.Analytics.TotalSeatsSold}}</strong></article>
+    <article class="metric-card"><span>Total revenue</span><strong>{{money .Analytics.TotalRevenue}}</strong></article>
+    <article class="metric-card featured"><span>Most popular movie</span><strong>{{.Analytics.MostPopularMovie}}</strong></article>
+  </div>
+  <div class="table-card">
+    <div class="table-heading"><h2>Movie performance</h2><span>Confirmed bookings only</span></div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Movie</th><th>Bookings</th><th>Seats sold</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {{range .Analytics.Movies}}
+          <tr><td><strong>{{.MovieTitle}}</strong></td><td>{{.Bookings}}</td><td>{{.SeatsSold}}</td><td>{{money .Revenue}}</td></tr>
+          {{else}}
+          <tr><td class="empty-state" colspan="4">No bookings yet. Complete the first booking to populate this dashboard.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{{template "footer" .}}
+{{end}}

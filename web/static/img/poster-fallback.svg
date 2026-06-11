@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 750" role="img" aria-label="CineCloud poster unavailable">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#241827"/>
+      <stop offset="0.55" stop-color="#101521"/>
+      <stop offset="1" stop-color="#090b12"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#e6394a" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#e6394a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="500" height="750" fill="url(#bg)"/>
+  <circle cx="350" cy="220" r="210" fill="url(#glow)"/>
+  <rect x="92" y="225" width="316" height="190" rx="24" fill="#141a28" stroke="#3a435b" stroke-width="3" transform="rotate(-7 250 320)"/>
+  <path d="M345 240v160" stroke="#3a435b" stroke-width="3" stroke-dasharray="10 10" transform="rotate(-7 250 320)"/>
+  <text x="250" y="330" text-anchor="middle" fill="#f7f8fb" font-family="Arial, sans-serif" font-size="38" font-weight="700">CINECLOUD</text>
+  <text x="250" y="520" text-anchor="middle" fill="#e6394a" font-family="Arial, sans-serif" font-size="18" letter-spacing="4">NOW SHOWING</text>
+  <text x="250" y="560" text-anchor="middle" fill="#929db5" font-family="Arial, sans-serif" font-size="16">Poster temporarily unavailable</text>
+</svg>

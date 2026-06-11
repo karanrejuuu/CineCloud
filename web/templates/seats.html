@@ -1,0 +1,66 @@
+{{define "seats.html"}}
+{{template "header" .}}
+<section class="page-section narrow-top">
+  <a class="back-link" href="/movie/{{.Movie.ID}}">← Change show</a>
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">{{.Movie.Title}}</span>
+      <h1>Select your seats</h1>
+      <p class="muted">{{.Theatre.Name}} · {{.Theatre.Screen}} · {{.ShowTime}}</p>
+    </div>
+    <span class="step-pill">Step 2 of 3</span>
+  </div>
+
+  <form action="/checkout" method="get" class="seat-layout" data-seat-form>
+    <input type="hidden" name="movie" value="{{.Movie.ID}}">
+    <input type="hidden" name="theatre" value="{{.Theatre.ID}}">
+    <input type="hidden" name="show_time" value="{{.ShowTime}}">
+    <input type="hidden" name="seats" value="" data-selected-seats>
+
+    <div class="seat-map-card">
+      <div class="screen">
+        <span>SCREEN THIS WAY</span>
+      </div>
+      <div class="seat-map" aria-label="Seat map">
+        {{$rows := "ABCDE"}}
+        {{range $rowIndex := seq 0 4}}
+        {{$row := printf "%c" (index $rows $rowIndex)}}
+        <div class="seat-row">
+          <span class="row-label">{{$row}}</span>
+          <div class="seat-group">
+            {{range $number := seq 1 8}}
+              {{$seat := printf "%s%d" $row $number}}
+              {{if index $.BookedSeats $seat}}
+              <button class="seat booked" type="button" disabled aria-label="{{$seat}} booked">{{$number}}</button>
+              {{else}}
+              <button class="seat" type="button" data-seat="{{$seat}}" aria-pressed="false" aria-label="Select {{$seat}}">{{$number}}</button>
+              {{end}}
+            {{end}}
+          </div>
+        </div>
+        {{end}}
+      </div>
+      <div class="seat-legend">
+        <span><i class="legend-seat"></i> Available</span>
+        <span><i class="legend-seat selected"></i> Selected</span>
+        <span><i class="legend-seat booked"></i> Booked</span>
+      </div>
+    </div>
+
+    <aside class="bill-card">
+      <span class="eyebrow">Your selection</span>
+      <h2>Booking summary</h2>
+      <dl class="bill-list">
+        <div><dt>Seats</dt><dd data-seat-names>None selected</dd></div>
+        <div><dt>Tickets</dt><dd><span data-seat-count>0</span> × ₹250</dd></div>
+        <div><dt>Ticket price</dt><dd data-ticket-total>₹0</dd></div>
+        <div><dt>Convenience fee</dt><dd>₹40</dd></div>
+        <div class="bill-total"><dt>Total</dt><dd data-grand-total>₹0</dd></div>
+      </dl>
+      <p class="form-note" data-seat-message>Select 1 to 4 seats to continue.</p>
+      <button class="button primary full" type="submit" disabled data-checkout-button>Proceed to checkout</button>
+    </aside>
+  </form>
+</section>
+{{template "footer" .}}
+{{end}}

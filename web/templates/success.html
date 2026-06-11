@@ -1,0 +1,38 @@
+{{define "success.html"}}
+{{template "header" .}}
+<section class="result-page">
+  <div class="success-mark">✓</div>
+  <span class="eyebrow">Booking complete</span>
+  <h1>You’re going to the movies.</h1>
+  <p class="lead">Your booking <strong>{{.Booking.BookingID}}</strong> is confirmed.</p>
+
+  {{if eq .TicketStatus "failed"}}
+  <div class="alert warning">Your booking is confirmed, but the PDF could not be prepared yet. The download button will retry it.</div>
+  {{else if eq .EmailStatus "sent"}}
+  <div class="alert success">A confirmation email with the PDF ticket has been sent to your email address.</div>
+  {{else if eq .EmailStatus "failed"}}
+  <div class="alert warning">Booking confirmed. Email delivery failed. Your ticket can still be downloaded.</div>
+  {{else}}
+  <div class="alert neutral">Email is not configured for this demo. Your ticket is ready to download.</div>
+  {{end}}
+
+  <div class="confirmation-card">
+    <div>
+      <span class="eyebrow">Movie</span>
+      <h2>{{.Booking.MovieTitle}}</h2>
+      <p>{{.Booking.TheatreName}} · {{.Booking.ScreenName}}</p>
+      <p>{{.Booking.ShowTime}} · Seats {{seatList .Booking.Seats}}</p>
+    </div>
+    <div class="amount-block">
+      <span>Total paid</span>
+      <strong>{{money .Booking.TotalAmount}}</strong>
+    </div>
+  </div>
+  <div class="button-row centered">
+    <a class="button primary" href="/download-ticket/{{.Booking.BookingID}}">Download ticket PDF</a>
+    <a class="button secondary" href="/ticket/{{.Booking.BookingID}}">Verify ticket</a>
+  </div>
+  <a class="text-link" href="/">Book another movie</a>
+</section>
+{{template "footer" .}}
+{{end}}

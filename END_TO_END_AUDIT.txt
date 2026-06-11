@@ -1,0 +1,314 @@
+CINECLOUD - END-TO-END AUDIT REPORT
+===================================
+Audit date: June 11, 2026
+Overall result: READY FOR AWS DEPLOYMENT AFTER USER-SIDE AWS CONFIGURATION
+
+
+1. EXECUTIVE SUMMARY
+--------------------
+The application is correctly structured as one deployable Go service with
+microservice-style internal service boundaries. This matches the original
+request. It is not intended to run each package as an independent network
+microservice.
+
+The local implementation passed:
+- Dependency integrity verification
+- Unit tests
+- Go static analysis
+- Windows production build
+- Linux amd64 production cross-build
+- Full HTTP booking flow
+- Simultaneous double-booking conflict test
+- SQLite restart/persistence test
+- PDF generation and download test
+- Actual QR decode from the rendered PDF
+- Ticket verification test
+- Analytics test
+- Desktop and mobile browser checks
+- Invalid input and invalid route checks
+
+AWS SES delivery, systemd startup on Ubuntu, Nginx proxying on EC2, public DNS,
+and HTTPS cannot be fully executed without the user's AWS account and server.
+Exact user-side steps are in AWS_DEPLOYMENT_TODO.txt.
+
+
+2. ARCHITECTURE AUDIT
+---------------------
+[PASS] Single Go deployment unit
+[PASS] Microservice-style service boundaries
+[PASS] Movie Service
+[PASS] Theatre Service
+[PASS] Booking Service
+[PASS] Ticket/PDF/QR Service
+[PASS] Email/Notification Service
+[PASS] Analytics Service
+[PASS] Storage Service abstraction for future S3 URL resolution
+[PASS] SQLite database package
+[PASS] HTTP handler package
+[PASS] Server-rendered templates and static assets
+
+Architecture note:
+Separating these packages into independently deployed microservices is not
+appropriate for the current SQLite design and was not required by the original
+brief. That would require a shared database such as RDS, inter-service APIs,
+service authentication, service discovery, retries, and distributed tracing.
+
+
+3. BUILD AND CODE QUALITY AUDIT
+-------------------------------
+[PASS] go mod tidy
+[PASS] go mod verify - all modules verified
+[PASS] go test -count=1 ./...
+[PASS] go vet ./...
+[PASS] Windows amd64 build
+[PASS] Linux amd64 cross-build
+[PASS] Go source formatted with gofmt
+[PASS] No hardcoded AWS secrets found
+[PASS] .env, SQLite database, generated PDFs, logs, and binaries are ignored
+
+[LIMITATION] Go race detector was not available in the Windows audit
+environment because CGO and a C compiler were unavailable. The critical booking
+race was instead tested through simultaneous live HTTP requests and SQLite
+serialization.
+
+
+4. CONFIGURATION AND STARTUP AUDIT
+----------------------------------
+[PASS] .env loading
+[PASS] Configurable PORT
+[PASS] Configurable APP_BASE_URL
+[PASS] Configurable database path
+[PASS] Configurable ticket storage path
+[PASS] Configurable AWS region and SES sender
+[PASS] APP_BASE_URL validation
+[PASS] Port range validation
+[PASS] Invalid startup configuration exits immediately
+[PASS] Automatic database directory creation
+[PASS] Automatic ticket directory creation
+[PASS] Graceful SIGINT/SIGTERM shutdown
+[PASS] HTTP read-header, read, write, and idle timeouts
+
+
+5. DATABASE AND BOOKING AUDIT
+-----------------------------
+[PASS] SQLite database created automatically
+[PASS] Required bookings table created automatically
+[PASS] Show lookup index created
+[PASS] SQLite busy timeout enabled
+[PASS] SQLite WAL mode enabled
+[PASS] One database connection serializes booking transactions
+[PASS] Booking IDs generated in TKT-YEAR-NNNN format
+[PASS] Numeric booking sequence remains correct after 9999
+[PASS] Customer name, email, and phone validation
+[PASS] Seat format restricted to A1-E8
+[PASS] Duplicate seat values normalized
+[PASS] Minimum one and maximum four seats enforced
+[PASS] Existing seats loaded for the selected movie/theatre/show
+[PASS] Seats rechecked inside the booking transaction
+[PASS] Booking totals calculated on the server
+[PASS] Data survived forced process restart
+
+Live concurrency result:
+- Two simultaneous bookings requested A1 and A2.
+- One request returned 303 and created TKT-2026-0001.
+- The competing request returned 409 Conflict.
+- Only one booking was stored.
+
+
+6. ROUTE AUDIT
+--------------
+[PASS] GET  /
+[PASS] GET  /movie/{movieId}
+[PASS] GET  /seats
+[PASS] GET  /checkout
+[PASS] POST /book
+[PASS] GET  /success/{bookingId}
+[PASS] GET  /ticket/{bookingId}
+[PASS] GET  /download-ticket/{bookingId}
+[PASS] GET  /analytics
+[PASS] GET  /health
+[PASS] Unknown movie returns 404
+[PASS] Invalid show selection returns 400
+[PASS] Invalid seat code returns 400
+[PASS] More than four seats returns 400
+[PASS] Invalid customer details return 400
+[PASS] Already-booked seats return 409
+[PASS] Invalid ticket returns 404 with Invalid Ticket page
+
+
+7. PDF AND QR AUDIT
+-------------------
+[PASS] PDF generated after booking
+[PASS] PDF filename uses booking ID
+[PASS] PDF begins with valid %PDF header
+[PASS] PDF served as application/pdf
+[PASS] Download Content-Disposition is an attachment
+[PASS] QR code embedded in the PDF
+[PASS] QR value is generated from APP_BASE_URL
+[PASS] Verification URL printed in the PDF
+[PASS] Temporary QR and PDF files are removed
+[PASS] Missing final PDF can be regenerated during download
+
+Strong verification performed:
+The generated PDF was rendered to an image and its QR code was decoded. The
+decoded value was exactly:
+http://localhost:18080/ticket/TKT-2026-0001
+
+On EC2 this will use the public APP_BASE_URL configured by the user.
+
+
+8. EMAIL AND AWS SES AUDIT
+--------------------------
+[PASS] AWS SDK for Go v2 SES implementation
+[PASS] Raw MIME email construction
+[PASS] Correct booking email subject
+[PASS] Booking summary in message body
+[PASS] Verification URL in message body
+[PASS] PDF attached as base64 application/pdf
+[PASS] MIME attachment test
+[PASS] Missing SES sender skips email without failing booking
+[PASS] SES error does not roll back booking
+[PASS] Static environment credentials supported
+[PASS] EC2 IAM-role credential chain supported and recommended
+[PASS] Example IAM SES policy included
+
+[AWS-ONLY CHECK] A real SES delivery was not sent because this audit did not
+have access to the user's verified SES identity or AWS account. The user must
+verify the sender, attach the IAM role, handle SES sandbox restrictions, and run
+the production email test in AWS_DEPLOYMENT_TODO.txt.
+
+
+9. ANALYTICS AUDIT
+------------------
+[PASS] Total bookings
+[PASS] Total seats sold
+[PASS] Total revenue
+[PASS] Most popular movie
+[PASS] Movie-level booking count
+[PASS] Movie-level seats sold
+[PASS] Movie-level revenue
+[PASS] Confirmed bookings only
+[PASS] Analytics remained correct after restart
+
+Verified live result after one two-seat booking:
+- Total bookings: 1
+- Total seats sold: 2
+- Total revenue: INR 540
+- Movie: Interstellar
+
+
+10. FRONTEND AUDIT
+------------------
+[PASS] Five movie cards
+[PASS] Theatre selection
+[PASS] Show-time selection
+[PASS] Forty interactive seats
+[PASS] Booked seats disabled
+[PASS] Selected seats highlighted
+[PASS] Maximum-four-seat browser behavior
+[PASS] Live bill calculation
+[PASS] Checkout form
+[PASS] Success page
+[PASS] Verification page
+[PASS] Analytics page
+[PASS] Desktop layout has no horizontal overflow
+[PASS] Mobile 375px layout has no horizontal overflow
+[PASS] No browser console warnings/errors during checked pages
+[PASS] UTF-8 rupee symbol renders correctly
+[PASS] Poster fallback asset works
+
+External poster check:
+- Four Wikimedia URLs returned HTTP 200 during audit.
+- Oppenheimer was temporarily rate-limited with HTTP 429.
+- The application now automatically displays a local CineCloud fallback.
+- S3/CloudFront with licensed assets is recommended for dependable production
+  poster hosting.
+
+
+11. AWS DEPLOYMENT ARTIFACT AUDIT
+---------------------------------
+[PASS] deploy/cinecloud.service included
+[PASS] systemd service uses a non-root cinecloud user
+[PASS] systemd restart policy included
+[PASS] systemd hardening options included
+[PASS] deploy/nginx-cinecloud.conf included
+[PASS] Nginx reverse proxy points to 127.0.0.1:8080
+[PASS] Proxy headers and timeouts included
+[PASS] deploy/iam-ses-policy.json is valid JSON
+[PASS] EC2 Security Group guidance included
+[PASS] IAM-role SES guidance included
+[PASS] Optional Route 53 and HTTPS guidance included
+[PASS] SQLite backup guidance included
+[PASS] Update/redeployment procedure included
+
+[AWS-ONLY CHECK] systemd and Nginx files were reviewed and are structurally
+correct, but must be installed and executed on the user's Ubuntu EC2 instance.
+
+
+12. REQUIREMENT COVERAGE
+------------------------
+[PASS] Five hardcoded movies
+[PASS] Three theatres
+[PASS] Four show times
+[PASS] Forty-seat layout
+[PASS] One-to-four-seat rule
+[PASS] INR 250 seat price
+[PASS] INR 40 convenience fee
+[PASS] Mock checkout
+[PASS] SQLite persistence
+[PASS] Booking ID generation
+[PASS] PDF ticket
+[PASS] Real QR verification destination
+[PASS] Ticket download
+[PASS] AWS SES implementation
+[PASS] Email fallback
+[PASS] Analytics dashboard
+[PASS] Health endpoint
+[PASS] EC2 deployment documentation
+[PASS] AWS endpoint/key placement section
+[PASS] S3-ready storage abstraction and migration guidance
+[PASS] RDS, ELB, CloudWatch, and Route 53 future architecture documented
+[PASS] No admin, login, real payment, or unwanted scope
+
+
+13. RESIDUAL RISKS AND HONEST LIMITS
+------------------------------------
+1. Real SES success depends on AWS identity verification, IAM permission,
+   region selection, sandbox status, and recipient verification.
+
+2. EC2 public reachability depends on the Security Group, Nginx, Elastic IP,
+   DNS, and firewall configuration performed by the user.
+
+3. SQLite is correct for one EC2 instance. Do not run multiple CineCloud
+   instances against separate SQLite files behind a load balancer.
+
+4. SQLite and generated tickets live on the EC2 EBS volume. Back them up before
+   terminating the instance or volume.
+
+5. The analytics page intentionally has no authentication because the original
+   scope excluded login. Add authentication before using sensitive real data.
+
+6. The app has no real payment gateway by design.
+
+7. Remote movie posters are third-party dependencies. Use S3/CloudFront and
+   properly licensed images for a durable public deployment.
+
+
+14. FINAL VERDICT
+-----------------
+The codebase is locally complete and deployment-ready for the requested
+single-EC2 demonstration architecture. No known blocking application defect
+remains after the audit.
+
+To finish the project, the user must complete AWS_DEPLOYMENT_TODO.txt,
+particularly:
+- AWS account/region selection
+- SES identity and sandbox setup
+- EC2 IAM role attachment
+- EC2 instance and Security Group creation
+- Elastic IP or domain
+- .env production values
+- systemd and Nginx installation
+- Real SES delivery test
+- Public QR scan test
+- Backup setup

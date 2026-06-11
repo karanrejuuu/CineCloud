@@ -1,0 +1,57 @@
+{{define "movie.html"}}
+{{template "header" .}}
+<section class="detail-hero">
+  <img class="detail-poster" src="{{.Movie.PosterURL}}" alt="{{.Movie.Title}} poster" onerror="this.onerror=null;this.src='/static/img/poster-fallback.svg'">
+  <div class="detail-copy">
+    <a class="back-link" href="/">← All movies</a>
+    <span class="eyebrow">Now showing</span>
+    <h1>{{.Movie.Title}}</h1>
+    <div class="movie-meta">
+      <span>{{.Movie.Genre}}</span>
+      <span>{{.Movie.Duration}}</span>
+      <span class="rating-inline">★ {{.Movie.Rating}}</span>
+    </div>
+    <p class="description">{{.Movie.Description}}</p>
+  </div>
+</section>
+
+<section class="booking-panel">
+  <div class="section-heading compact">
+    <div>
+      <span class="eyebrow">Choose your experience</span>
+      <h2>Theatre &amp; show time</h2>
+    </div>
+  </div>
+  <form class="selection-form" action="/seats" method="get" data-selection-form>
+    <input type="hidden" name="movie" value="{{.Movie.ID}}">
+    <fieldset>
+      <legend>1. Select a theatre</legend>
+      <div class="option-grid theatre-options">
+        {{range .Theatres}}
+        <label class="choice-card">
+          <input type="radio" name="theatre" value="{{.ID}}" required>
+          <span class="choice-dot"></span>
+          <span>
+            <strong>{{.Name}}</strong>
+            <small>{{.Screen}} · Laser projection</small>
+          </span>
+        </label>
+        {{end}}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Select a show time</legend>
+      <div class="time-options">
+        {{range .ShowTimes}}
+        <label class="time-choice">
+          <input type="radio" name="show_time" value="{{.}}" required>
+          <span>{{.}}</span>
+        </label>
+        {{end}}
+      </div>
+    </fieldset>
+    <button class="button primary wide-mobile" type="submit">Select seats</button>
+  </form>
+</section>
+{{template "footer" .}}
+{{end}}

@@ -1,0 +1,475 @@
+CINECLOUD - YOUR COMPLETE AWS DEPLOYMENT TODO LIST
+=================================================
+
+IMPORTANT ARCHITECTURE CLARIFICATION
+------------------------------------
+[ ] Understand the requested architecture before deploying:
+    CineCloud is one Go application organized into microservice-style service
+    packages: Movie, Theatre, Booking, Ticket, Email/Notification, Storage, and
+    Analytics. This matches the original requirement, which explicitly allowed
+    one Go application with a microservice-style backend structure.
+
+[ ] Do not deploy each service package as a separate EC2 process.
+    They share one SQLite database and are intentionally compiled into one
+    binary. True independently deployed microservices would require a larger
+    redesign: separate APIs, service discovery, network authentication, and a
+    shared production database such as RDS.
+
+
+PHASE 1 - PREPARE YOUR AWS ACCOUNT
+----------------------------------
+[ ] Sign in to the AWS Console.
+
+[ ] Choose one AWS region and use it for both EC2 and SES.
+    Recommended for India: ap-south-1 (Mumbai).
+
+[ ] In AWS Billing, create a small monthly budget and billing alerts.
+    This helps prevent accidental charges.
+
+[ ] Decide whether this is:
+    [ ] A short mentor/demo deployment using an EC2 public IP.
+    [ ] A longer-lived deployment using an Elastic IP and domain.
+
+
+PHASE 2 - CONFIGURE AWS SES
+---------------------------
+[ ] Open Amazon SES in the same region selected for EC2.
+
+[ ] Go to Verified identities.
+
+[ ] Create and verify your sender identity:
+    [ ] For a quick demo, verify one email address.
+    [ ] For a real domain, verify the domain and configure DKIM DNS records.
+
+[ ] Check whether the SES account is in sandbox mode.
+
+[ ] If SES is still in sandbox:
+    [ ] Verify every recipient email address that will be used in the demo.
+    OR
+    [ ] Request production access from the SES Account dashboard.
+
+[ ] Create an IAM role for EC2:
+    Trusted entity: AWS service
+    Use case: EC2
+
+[ ] Add the SES permission from:
+    deploy/iam-ses-policy.json
+
+[ ] Name the role something clear, for example:
+    CineCloudEC2Role
+
+[ ] Prefer this IAM role over AWS access keys.
+    Do not put root-account credentials anywhere.
+    Do not commit access keys to GitHub.
+
+
+PHASE 3 - CREATE THE EC2 SERVER
+-------------------------------
+[ ] Launch an Ubuntu Server EC2 instance.
+    Suggested demo size: t3.micro or another free-tier-eligible option available
+    in your account.
+
+[ ] Choose the same AWS region as SES.
+
+[ ] Create or select an SSH key pair.
+
+[ ] Download the .pem key and keep it private.
+
+[ ] Attach the CineCloudEC2Role IAM role to the instance.
+
+[ ] Use at least 8-10 GB of EBS storage.
+
+[ ] Enable a public IPv4 address.
+
+[ ] Recommended: allocate and associate an Elastic IP.
+    This prevents APP_BASE_URL and old QR codes from breaking after an instance
+    stop/start changes the public IP.
+
+[ ] Configure the EC2 Security Group:
+    SSH    TCP 22   Source: My IP only
+    HTTP   TCP 80   Source: 0.0.0.0/0
+    HTTPS  TCP 443  Source: 0.0.0.0/0 (when enabling TLS)
+
+[ ] Do not expose port 8080 publicly when using Nginx.
+    If you temporarily test the Go server directly, add:
+    Custom TCP 8080 Source: Your IP
+    Remove that rule after Nginx is working.
+
+
+OPTIONAL PHASE - MOVE POSTERS TO S3
+-----------------------------------
+[ ] Remote Wikimedia poster links are acceptable for the requested demo, but
+    third-party hosts can rate-limit or remove them.
+
+[ ] For a more reliable presentation, create an S3 bucket for poster assets.
+
+[ ] Keep the bucket private and serve objects through CloudFront, or configure
+    only the exact poster objects for public read access if this is strictly a
+    classroom demo.
+
+[ ] Upload properly licensed poster images.
+
+[ ] Replace the PosterURL values in:
+    internal/services/movie_service.go
+
+[ ] Rebuild and redeploy CineCloud.
+
+[ ] The StorageService abstraction in internal/services/storage_service.go is
+    the extension point for a future S3-backed URL resolver.
+
+[ ] Even without S3, failed remote images now display a local CineCloud fallback
+    instead of a broken-image icon.
+
+
+PHASE 4 - PUT THE PROJECT IN SOURCE CONTROL
+-------------------------------------------
+[ ] Create a Git repository for this folder if you have not already:
+    git init
+    git add .
+    git commit -m "Build CineCloud movie booking app"
+
+[ ] Create a private or public GitHub repository.
+
+[ ] Confirm these files are NOT committed:
+    .env
+    cinecloud.db
+    storage/tickets/*.pdf
+    AWS private keys or .pem files
+
+[ ] Push the project to GitHub.
+
+
+PHASE 5 - CONNECT TO EC2 AND INSTALL SOFTWARE
+---------------------------------------------
+[ ] On your computer, restrict the SSH key permissions if needed.
+
+[ ] Connect:
+    ssh -i /path/to/your-key.pem ubuntu@YOUR_EC2_PUBLIC_IP
+
+[ ] Update Ubuntu:
+    sudo apt update
+    sudo apt upgrade -y
+
+[ ] Install required tools:
+    sudo apt install -y git nginx curl
+
+[ ] Install Go 1.23 or newer.
+    Verify:
+    go version
+
+[ ] If Ubuntu provides an older Go release, install a current official release
+    from https://go.dev/dl/.
+
+
+PHASE 6 - INSTALL CINECLOUD ON EC2
+----------------------------------
+[ ] Create the application directory:
+    sudo mkdir -p /opt/cinecloud
+    sudo chown ubuntu:ubuntu /opt/cinecloud
+
+[ ] Clone or upload the project into /opt/cinecloud:
+    git clone YOUR_REPOSITORY_URL /opt/cinecloud
+
+[ ] Enter the directory:
+    cd /opt/cinecloud
+
+[ ] Download dependencies:
+    go mod download
+
+[ ] Run tests:
+    go test ./...
+
+[ ] Run static analysis:
+    go vet ./...
+
+[ ] Build the Linux binary:
+    go build -trimpath -ldflags="-s -w" -o cinecloud ./cmd/server
+
+[ ] Create storage:
+    mkdir -p storage/tickets data
+
+
+PHASE 7 - CREATE THE PRODUCTION ENVIRONMENT FILE
+------------------------------------------------
+[ ] Copy the example:
+    cp .env.example .env
+
+[ ] Edit it:
+    nano .env
+
+[ ] Use values like these when Nginx serves port 80:
+
+    APP_NAME=CineCloud
+    APP_BASE_URL=http://YOUR_ELASTIC_IP
+    PORT=8080
+    DATABASE_PATH=/opt/cinecloud/data/cinecloud.db
+    TICKET_STORAGE_PATH=/opt/cinecloud/storage/tickets
+    AWS_REGION=ap-south-1
+    AWS_ACCESS_KEY_ID=
+    AWS_SECRET_ACCESS_KEY=
+    SES_SENDER_EMAIL=YOUR_VERIFIED_SES_EMAIL
+
+[ ] Leave AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY empty when using the EC2
+    IAM role.
+
+[ ] APP_BASE_URL must be reachable from your phone.
+    Never use localhost in the EC2 .env file.
+
+[ ] APP_BASE_URL must not have a trailing slash.
+
+[ ] If you later enable a domain and HTTPS, change it to:
+    APP_BASE_URL=https://your-domain.example
+
+[ ] Secure the environment file:
+    chmod 600 .env
+
+
+PHASE 8 - INSTALL THE SYSTEMD SERVICE
+-------------------------------------
+[ ] Create the service account:
+    sudo useradd --system --home /opt/cinecloud --shell /usr/sbin/nologin cinecloud
+    Ignore the message if it already exists.
+
+[ ] Give the service ownership:
+    sudo chown -R cinecloud:cinecloud /opt/cinecloud
+
+[ ] Install the included unit:
+    sudo cp /opt/cinecloud/deploy/cinecloud.service /etc/systemd/system/cinecloud.service
+
+[ ] Reload systemd:
+    sudo systemctl daemon-reload
+
+[ ] Enable and start:
+    sudo systemctl enable --now cinecloud
+
+[ ] Confirm it is running:
+    sudo systemctl status cinecloud --no-pager
+
+[ ] Check logs:
+    sudo journalctl -u cinecloud -n 100 --no-pager
+
+[ ] Test the Go server internally:
+    curl http://127.0.0.1:8080/health
+
+[ ] Expected JSON:
+    {"service":"cinecloud","status":"ok"}
+
+
+PHASE 9 - CONFIGURE NGINX
+-------------------------
+[ ] Install the included Nginx site:
+    sudo cp /opt/cinecloud/deploy/nginx-cinecloud.conf /etc/nginx/sites-available/cinecloud
+
+[ ] Disable the default site:
+    sudo rm -f /etc/nginx/sites-enabled/default
+
+[ ] Enable CineCloud:
+    sudo ln -s /etc/nginx/sites-available/cinecloud /etc/nginx/sites-enabled/cinecloud
+
+[ ] Validate configuration:
+    sudo nginx -t
+
+[ ] Reload Nginx:
+    sudo systemctl reload nginx
+
+[ ] Test locally on EC2:
+    curl http://127.0.0.1/health
+
+[ ] Open in your browser:
+    http://YOUR_ELASTIC_IP
+
+[ ] After Nginx works, remove any public EC2 Security Group rule for port 8080.
+
+
+PHASE 10 - OPTIONAL DOMAIN AND HTTPS
+------------------------------------
+[ ] Buy/use a domain or create a Route 53 hosted zone.
+
+[ ] Create an A record pointing the domain to the Elastic IP.
+
+[ ] Change server_name in:
+    /etc/nginx/sites-available/cinecloud
+
+[ ] Install Certbot:
+    sudo apt install -y certbot python3-certbot-nginx
+
+[ ] Request TLS:
+    sudo certbot --nginx -d your-domain.example
+
+[ ] Update .env:
+    APP_BASE_URL=https://your-domain.example
+
+[ ] Restart CineCloud:
+    sudo systemctl restart cinecloud
+
+[ ] Make a NEW booking after changing APP_BASE_URL.
+    Previously generated PDFs keep their old QR URL.
+
+[ ] Confirm automatic certificate renewal:
+    sudo certbot renew --dry-run
+
+
+PHASE 11 - END-TO-END PRODUCTION TEST
+-------------------------------------
+[ ] Open the public CineCloud URL in an incognito/private browser window.
+
+[ ] Confirm the home page shows all five posters.
+
+[ ] Open Interstellar.
+
+[ ] Choose:
+    PVR Nexus Mall, Koramangala
+    Screen 1
+    06:30 PM
+
+[ ] Select A1 and A2.
+
+[ ] Confirm the live total is INR 540 / Rs. 540.
+
+[ ] Enter your real name, a SES-approved email, and phone number.
+
+[ ] Confirm the booking.
+
+[ ] Confirm the success page shows:
+    Booking ID
+    Movie
+    Seats
+    Total
+
+[ ] Download the PDF.
+
+[ ] Open the PDF and confirm:
+    CineCloud branding
+    Correct booking information
+    QR code
+    Public verification URL
+
+[ ] Scan the QR using a different phone/network.
+
+[ ] Confirm the URL opens:
+    /ticket/TKT-YEAR-NNNN
+
+[ ] Confirm the page says Ticket Verified and shows matching details.
+
+[ ] Confirm the SES email arrives with the PDF attached.
+
+[ ] If SES is in sandbox, use only verified recipient addresses.
+
+[ ] Reopen the same show.
+
+[ ] Confirm A1 and A2 are disabled/booked.
+
+[ ] Attempt a stale duplicate booking and confirm it is rejected.
+
+[ ] Open /analytics.
+
+[ ] Confirm:
+    Total bookings = 1 or higher
+    Seats sold increased by 2
+    Revenue increased by 540
+    Interstellar appears in the movie table
+
+[ ] Open /health and confirm status is ok.
+
+[ ] Test an invalid ticket:
+    /ticket/INVALID-ID
+    Confirm it returns an Invalid Ticket page.
+
+
+PHASE 12 - DATA PERSISTENCE AND BACKUPS
+---------------------------------------
+[ ] Confirm the SQLite database exists:
+    ls -lh /opt/cinecloud/data/cinecloud.db
+
+[ ] Restart the app:
+    sudo systemctl restart cinecloud
+
+[ ] Confirm the earlier booking and analytics still exist.
+
+[ ] Create a backup directory:
+    sudo mkdir -p /var/backups/cinecloud
+    sudo chown cinecloud:cinecloud /var/backups/cinecloud
+
+[ ] For a small demo, make regular database backups while briefly stopping the
+    app for a consistent copy:
+    sudo systemctl stop cinecloud
+    sudo cp /opt/cinecloud/data/cinecloud.db /var/backups/cinecloud/cinecloud-$(date +%F-%H%M).db
+    sudo systemctl start cinecloud
+
+[ ] Also back up generated tickets if they must be retained:
+    /opt/cinecloud/storage/tickets/
+
+[ ] Remember: deleting the EC2 instance or its EBS volume deletes local SQLite
+    data unless you have a backup or retained volume.
+
+
+PHASE 13 - OPERATIONS AND SECURITY
+----------------------------------
+[ ] Keep SSH port 22 restricted to your IP.
+
+[ ] Use an IAM role instead of static AWS keys.
+
+[ ] Never run the application as root.
+
+[ ] Keep .env permission at 600.
+
+[ ] Apply Ubuntu security updates regularly.
+
+[ ] Monitor logs:
+    sudo journalctl -u cinecloud -f
+    sudo tail -f /var/log/nginx/access.log
+    sudo tail -f /var/log/nginx/error.log
+
+[ ] Set a CloudWatch alarm for EC2 status check failure if this will remain live.
+
+[ ] Consider CloudWatch Agent for application/system logs.
+
+[ ] Replace demo poster URLs with licensed images before public/commercial use.
+
+[ ] Remember analytics has no authentication because the original brief asked
+    for no login. Do not expose business-sensitive analytics this way in a real
+    production application.
+
+
+PHASE 14 - HOW TO DEPLOY FUTURE CODE UPDATES
+--------------------------------------------
+[ ] SSH to EC2.
+
+[ ] Enter the app directory:
+    cd /opt/cinecloud
+
+[ ] Pull code:
+    sudo -u cinecloud git pull
+
+[ ] Test and rebuild:
+    sudo -u cinecloud go test ./...
+    sudo -u cinecloud go build -trimpath -ldflags="-s -w" -o cinecloud.new ./cmd/server
+
+[ ] Replace the binary:
+    sudo systemctl stop cinecloud
+    sudo -u cinecloud mv cinecloud.new cinecloud
+    sudo systemctl start cinecloud
+
+[ ] Verify:
+    curl http://127.0.0.1:8080/health
+    sudo systemctl status cinecloud --no-pager
+
+
+FINAL DEFINITION OF DONE
+------------------------
+[ ] Public URL loads over HTTP or HTTPS.
+[ ] All five movies load.
+[ ] Theatre and show selection works.
+[ ] Seat selection enforces 1-4 seats.
+[ ] Booked seats remain disabled after restart.
+[ ] Booking is stored in SQLite.
+[ ] PDF downloads successfully.
+[ ] QR opens the public verification URL.
+[ ] Valid and invalid ticket pages work.
+[ ] SES email arrives with PDF attachment.
+[ ] Analytics updates correctly.
+[ ] systemd starts CineCloud automatically after reboot.
+[ ] Nginx proxies public traffic to port 8080.
+[ ] Port 8080 is not publicly exposed after Nginx is configured.
+[ ] Database and tickets have a backup plan.
+[ ] No secrets are committed to Git.

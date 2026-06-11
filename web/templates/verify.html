@@ -1,0 +1,30 @@
+{{define "verify.html"}}
+{{template "header" .}}
+<section class="result-page verification-page">
+  {{if .ValidTicket}}
+  <div class="success-mark">✓</div>
+  <span class="eyebrow">CineCloud verification</span>
+  <h1>Ticket Verified</h1>
+  <p class="lead">This is a valid, confirmed CineCloud ticket.</p>
+  <div class="verify-card">
+    <dl class="ticket-details">
+      <div><dt>Booking ID</dt><dd>{{.Booking.BookingID}}</dd></div>
+      <div><dt>Movie</dt><dd>{{.Booking.MovieTitle}}</dd></div>
+      <div><dt>Theatre</dt><dd>{{.Booking.TheatreName}}</dd></div>
+      <div><dt>Screen</dt><dd>{{.Booking.ScreenName}}</dd></div>
+      <div><dt>Show time</dt><dd>{{.Booking.ShowTime}}</dd></div>
+      <div><dt>Seats</dt><dd>{{seatList .Booking.Seats}}</dd></div>
+      <div><dt>Customer</dt><dd>{{.Booking.CustomerName}}</dd></div>
+      <div><dt>Status</dt><dd><span class="status-badge">{{.Booking.Status}}</span></dd></div>
+    </dl>
+  </div>
+  {{else}}
+  <div class="error-mark">×</div>
+  <span class="eyebrow">CineCloud verification</span>
+  <h1>Invalid Ticket</h1>
+  <p class="lead">No booking found for this ticket ID.</p>
+  <a class="button secondary" href="/">Return home</a>
+  {{end}}
+</section>
+{{template "footer" .}}
+{{end}}

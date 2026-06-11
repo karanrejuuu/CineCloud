@@ -1,0 +1,59 @@
+{{define "checkout.html"}}
+{{template "header" .}}
+<section class="page-section narrow-top checkout-page">
+  <a class="back-link" href="/seats?movie={{.Movie.ID}}&theatre={{.Theatre.ID}}&show_time={{urlquery .ShowTime}}">← Change seats</a>
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">Almost there</span>
+      <h1>Complete your booking</h1>
+    </div>
+    <span class="step-pill">Step 3 of 3</span>
+  </div>
+
+  <div class="checkout-grid">
+    <form class="details-card" action="/book" method="post">
+      <input type="hidden" name="movie_id" value="{{.Movie.ID}}">
+      <input type="hidden" name="theatre_id" value="{{.Theatre.ID}}">
+      <input type="hidden" name="show_time" value="{{.ShowTime}}">
+      <input type="hidden" name="seats" value="{{range $i, $seat := .Seats}}{{if $i}},{{end}}{{$seat}}{{end}}">
+      <h2>Your details</h2>
+      <p class="muted">Your ticket and confirmation will be sent here.</p>
+      <label class="field">
+        <span>Full name</span>
+        <input type="text" name="customer_name" placeholder="Karan Reju" maxlength="100" autocomplete="name" required>
+      </label>
+      <label class="field">
+        <span>Email address</span>
+        <input type="email" name="customer_email" placeholder="you@example.com" maxlength="254" autocomplete="email" required>
+      </label>
+      <label class="field">
+        <span>Phone number</span>
+        <input type="tel" name="customer_phone" placeholder="+91 98765 43210" maxlength="24" autocomplete="tel" required>
+      </label>
+      <div class="payment-note">
+        <span class="payment-icon">✓</span>
+        <div><strong>Demo Payment</strong><p>No real payment will be processed.</p></div>
+      </div>
+      <button class="button primary full" type="submit">Confirm booking · {{money (add (mul (len .Seats) 250) 40)}}</button>
+    </form>
+
+    <aside class="order-card">
+      <img src="{{.Movie.PosterURL}}" alt="" onerror="this.onerror=null;this.src='/static/img/poster-fallback.svg'">
+      <div>
+        <span class="eyebrow">Order summary</span>
+        <h2>{{.Movie.Title}}</h2>
+        <p>{{.Theatre.Name}}</p>
+        <p>{{.Theatre.Screen}} · {{.ShowTime}}</p>
+        <dl class="bill-list">
+          <div><dt>Seats</dt><dd>{{range $i, $seat := .Seats}}{{if $i}}, {{end}}{{$seat}}{{end}}</dd></div>
+          <div><dt>Tickets</dt><dd>{{len .Seats}} × ₹250</dd></div>
+          <div><dt>Ticket price</dt><dd>{{money (mul (len .Seats) 250)}}</dd></div>
+          <div><dt>Convenience fee</dt><dd>₹40</dd></div>
+          <div class="bill-total"><dt>Total</dt><dd>{{money (add (mul (len .Seats) 250) 40)}}</dd></div>
+        </dl>
+      </div>
+    </aside>
+  </div>
+</section>
+{{template "footer" .}}
+{{end}}

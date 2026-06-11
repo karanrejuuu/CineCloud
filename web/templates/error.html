@@ -1,0 +1,14 @@
+{{define "error.html"}}
+{{template "header" .}}
+<section class="result-page">
+  <div class="error-mark">!</div>
+  <span class="eyebrow">Something needs attention</span>
+  <h1>{{.Title}}</h1>
+  <p class="lead">{{.Error}}</p>
+  <div class="button-row centered">
+    <a class="button primary" href="/">Return home</a>
+    <button class="button secondary" type="button" onclick="history.back()">Go back</button>
+  </div>
+</section>
+{{template "footer" .}}
+{{end}}
